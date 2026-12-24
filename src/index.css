@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    font-family: Arial, Helvetica, "Segoe UI", sans-serif;
+    background-color: #f1f5f9;
+    color: #1e293b;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: #0f2b4c;
+  }
+}

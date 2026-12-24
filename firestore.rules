@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerUid) {
+      return isSignedIn() && request.auth.uid == ownerUid;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidAthlete(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'age',
+          'city',
+          'state',
+          'preferredSport',
+          'experienceLevel',
+          'isPublic',
+          'isDemo',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName',
+          'age',
+          'city',
+          'state',
+          'preferredSport',
+          'experienceLevel',
+          'isPublic',
+          'isDemo',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.fullName is string &&
+        data.fullName.size() >= 2 &&
+        data.fullName.size() <= 80 &&
+        data.age is int &&
+        data.age >= 5 &&
+        data.age <= 65 &&
+        data.city is string &&
+        data.city.size() >= 2 &&
+        data.city.size() <= 60 &&
+        data.state is string &&
+        data.state.size() >= 2 &&
+        data.state.size() <= 60 &&
+        data.preferredSport is string &&
+        data.preferredSport.size() >= 1 &&
+        data.preferredSport.size() <= 30 &&
+        data.preferredSport in [
+          'Athletics',
+          'Football',
+          'Cricket',
+          'Basketball',
+          'Volleyball',
+          'Badminton'
+        ] &&
+        data.experienceLevel is string &&
+        data.experienceLevel.size() >= 1 &&
+        data.experienceLevel.size() <= 30 &&
+        data.experienceLevel in [
+          'Beginner',
+          'Intermediate',
+          'District Level',
+          'State Level'
+        ] &&
+        data.isPublic is bool &&
+        data.isPublic == true &&
+        data.isDemo is bool &&
+        data.isDemo == false &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAthleteContact(data) {
+      return data.keys().hasAll([
+          'contactInfo',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'contactInfo',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.contactInfo is string &&
+        data.contactInfo.size() >= 5 &&
+        data.contactInfo.size() <= 120 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Public Athlete Directory (Non-PII) ---
+    match /athletes/{athleteId} {
+      allow get: if isValidId(athleteId) &&
+        (existing().isPublic == true || isOwner(existing().ownerUid));
+
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(athleteId) &&
+        isValidAthlete(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/athletes/$(athleteId)/private/contact);
+
+      allow update: if isVerified() &&
+        isValidId(athleteId) &&
+        isValidAthlete(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName',
+          'age',
+          'city',
+          'state',
+          'preferredSport',
+          'experienceLevel',
+          'isPublic',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified() &&
+        isValidId(athleteId) &&
+        isOwner(existing().ownerUid);
+
+      // --- Private Athlete Contact Subcollection (PII Isolated) ---
+      match /private/{docId} {
+        allow get: if isVerified() &&
+          isValidId(athleteId) &&
+          docId == 'contact' &&
+          isOwner(existing().ownerUid) &&
+          get(/databases/$(database)/documents/athletes/$(athleteId)).data.ownerUid == request.auth.uid;
+
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(athleteId) &&
+          docId == 'contact' &&
+          isValidAthleteContact(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          getAfter(/databases/$(database)/documents/athletes/$(athleteId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isVerified() &&
+          isValidId(athleteId) &&
+          docId == 'contact' &&
+          isValidAthleteContact(incoming()) &&
+          isOwner(existing().ownerUid) &&
+          get(/databases/$(database)/documents/athletes/$(athleteId)).data.ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'contactInfo',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerified() &&
+          isValidId(athleteId) &&
+          docId == 'contact' &&
+          isOwner(existing().ownerUid) &&
+          get(/databases/$(database)/documents/athletes/$(athleteId)).data.ownerUid == request.auth.uid;
+      }
+    }
+  }
+}

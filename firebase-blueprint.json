@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "Athlete": {
+      "title": "Athlete",
+      "description": "Public directory profile for a registered local athlete. Contains no PII (contact details are isolated in the private subcollection).",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the athlete.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "integer",
+          "description": "Age of the athlete in years (5 to 65)."
+        },
+        "city": {
+          "type": "string",
+          "description": "City or town where the athlete lives.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "state": {
+          "type": "string",
+          "description": "Indian state or union territory.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "preferredSport": {
+          "type": "string",
+          "description": "Primary sport chosen by the athlete.",
+          "enum": [
+            "Athletics",
+            "Football",
+            "Cricket",
+            "Basketball",
+            "Volleyball",
+            "Badminton"
+          ],
+          "maxLength": 30
+        },
+        "experienceLevel": {
+          "type": "string",
+          "description": "Current playing experience level.",
+          "enum": [
+            "Beginner",
+            "Intermediate",
+            "District Level",
+            "State Level"
+          ],
+          "maxLength": 30
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Marks the profile as visible in the public athlete directory."
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Indicates whether the record is a sample demonstration profile."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who registered this athlete profile.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the athlete profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the athlete profile was last updated."
+        }
+      },
+      "required": [
+        "fullName",
+        "age",
+        "city",
+        "state",
+        "preferredSport",
+        "experienceLevel",
+        "isPublic",
+        "isDemo",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AthleteContact": {
+      "title": "AthleteContact",
+      "description": "Private contact information for an athlete, isolated from the public directory to protect PII.",
+      "type": "object",
+      "properties": {
+        "contactInfo": {
+          "type": "string",
+          "description": "Email address or phone number for contacting the athlete.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the parent athlete document owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact information was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact information was last updated."
+        }
+      },
+      "required": [
+        "contactInfo",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/athletes/{athleteId}": {
+      "schema": {
+        "$ref": "#/entities/Athlete"
+      },
+      "description": "Public directory of registered athletes (non-PII fields only)."
+    },
+    "/athletes/{athleteId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/AthleteContact"
+      },
+      "description": "Private subcollection holding PII contact info under document ID 'contact'."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PLAYFIND – Local Sports Talent Directory",
+  "description": "A simple online directory where young athletes in smaller Indian towns can register their details, browse other athletes, and explore sports categories and sample coaching opportunities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
